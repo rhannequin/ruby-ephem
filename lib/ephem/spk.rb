@@ -20,6 +20,8 @@ module Ephem
   class SPK
     INPOP = "IMCCE INPOP"
     JPL_DE = "JPL DE"
+    TYPES = [INPOP, JPL_DE].freeze
+    deprecate_constant :TYPES
 
     INPOP_REGEXP = /^\s+\d{4}\.\d{5}0+$/
     DE_REGEXP = /^[A-Z]E-(\d{4})LE-\1$/

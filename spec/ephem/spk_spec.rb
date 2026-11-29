@@ -128,6 +128,12 @@ RSpec.describe Ephem::SPK do
     end
   end
 
+  describe "::TYPES" do
+    it "lists the supported kernel types" do
+      expect(described_class::TYPES).to eq(["IMCCE INPOP", "JPL DE"])
+    end
+  end
+
   describe "#initialize" do
     it "raises ArgumentError when DAF is nil" do
       expect { described_class.new(daf: nil) }.to raise_error(
