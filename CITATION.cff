@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: ruby-ephem
+abstract: "Ruby implementation of the parsing and computation of ephemerides from NASA/JPL Development Ephemerides DE4xx and IMCCE INPOP."
+type: software
+authors:
+  - family-names: Hannequin
+    given-names: Rémy
+version: "0.5.2"
+license: MIT
+repository-code: "https://github.com/rhannequin/ruby-ephem"
+url: "https://github.com/rhannequin/ruby-ephem"
+keywords:
+  - astronomy
+  - ephemeris
+  - jpl
+  - inpop
+  - ruby
