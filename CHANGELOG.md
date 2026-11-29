@@ -52,6 +52,11 @@
   `#backward_record=`, and the `:n_summaries` key returned by
   `IO::RecordParser#parse_summary_control` to `:summary_count` ([#142])
 
+### Deprecations
+
+- `Ephem::SPK::TYPES` is deprecated. Compare `SPK#type` with `SPK::INPOP` or
+  `SPK::JPL_DE` instead ([#144])
+
 ### Features
 
 - Add `Vector#*` and `Vector#/` with a scalar and unary `Vector#-@`, and give
@@ -173,6 +178,7 @@
 [#139]: https://github.com/rhannequin/ruby-ephem/pull/139
 [#142]: https://github.com/rhannequin/ruby-ephem/pull/142
 [#143]: https://github.com/rhannequin/ruby-ephem/pull/143
+[#144]: https://github.com/rhannequin/ruby-ephem/pull/144
 
 ## [0.5.2] - 2026-11-24
 
