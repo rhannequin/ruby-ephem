@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.6.0] - 2026-11-30
 
 ### Breaking changes
 
@@ -93,6 +93,8 @@
 - Validate INPOP21a against the IMCCE `testpo` file with
   `rake validate_accuracy:testpo`, also run by `validate_accuracy:all` in CI
   ([#143])
+- Add a `CITATION.cff`, so GitHub shows how to cite ruby-ephem and Zenodo
+  can archive releases ([#145])
 
 ### Bug fixes
 
@@ -179,6 +181,9 @@
 [#142]: https://github.com/rhannequin/ruby-ephem/pull/142
 [#143]: https://github.com/rhannequin/ruby-ephem/pull/143
 [#144]: https://github.com/rhannequin/ruby-ephem/pull/144
+[#145]: https://github.com/rhannequin/ruby-ephem/pull/145
+
+**Full Changelog**: https://github.com/rhannequin/ruby-ephem/compare/v0.5.2...v0.6.0
 
 ## [0.5.2] - 2026-11-24
 
