@@ -6,7 +6,7 @@ type: software
 authors:
   - family-names: Hannequin
     given-names: Rémy
-version: "0.5.2"
+version: "0.6.0"
 license: MIT
 repository-code: "https://github.com/rhannequin/ruby-ephem"
 url: "https://github.com/rhannequin/ruby-ephem"
