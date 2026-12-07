@@ -82,6 +82,26 @@ RSpec.describe Ephem::Tasks::ValidateAll do
       end
     end
 
+    it "writes an incomplete report when the run is interrupted" do
+      Dir.mktmpdir do |directory|
+        report = report_in(directory)
+        interrupted_map = ->(_items, &_block) { raise Interrupt }
+
+        expect {
+          described_class.new(
+            report: report,
+            map: interrupted_map,
+            jplephem_kernels: %w[de405],
+            testpo_kernels: []
+          ).run
+        }.to raise_error(Interrupt)
+          .and output(/Accuracy report written to/).to_stdout
+
+        data = JSON.parse(File.read(report_path(directory)))
+        expect(data["complete"]).to be false
+      end
+    end
+
     it "keeps the original error when the report cannot be written" do
       report = Ephem::Tasks::AccuracyReport.new
       allow(report).to receive(:write).and_raise(Errno::EACCES, "report.json")

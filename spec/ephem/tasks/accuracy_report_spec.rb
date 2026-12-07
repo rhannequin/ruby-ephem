@@ -149,6 +149,22 @@ RSpec.describe Ephem::Tasks::AccuracyReport do
   end
 
   describe "#write" do
+    it "writes an infinite difference as null" do
+      report = described_class.new
+      report.add_jplephem(
+        "de405",
+        [comparison(body: 1, unit: "km/d", values: [Float::INFINITY])]
+      )
+
+      Dir.mktmpdir do |directory|
+        path = report.write(File.join(directory, "accuracy", "report.json"))
+
+        data = JSON.parse(File.read(path))
+        velocity = data["checks"].first["results"].first["quantities"]["velocity"]
+        expect(velocity["max"]).to be_nil
+      end
+    end
+
     it "writes the report as JSON" do
       report = described_class.new
       report.add_jplephem("de405", [comparison(body: 1, unit: "km/d")])
@@ -162,9 +178,8 @@ RSpec.describe Ephem::Tasks::AccuracyReport do
     end
   end
 
-  def comparison(body:, unit:)
-    statistics = Ephem::Tasks::Comparison::Statistics
-      .from([1.23456789e-10, 1.23456789e-10])
+  def comparison(body:, unit:, values: [1.23456789e-10, 1.23456789e-10])
+    statistics = Ephem::Tasks::Comparison::Statistics.from(values)
     Ephem::Tasks::Comparison.new([
       Ephem::Tasks::Comparison::Result.new(
         body: body,

@@ -17,6 +17,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     name: Validate against jplephem (all kernels and targets, 2000-2050)
+    outputs:
+      report: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
       - name: Set up Ruby
@@ -29,6 +31,7 @@ jobs:
         env:
           ACCURACY_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Upload the report
+        id: upload
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
@@ -38,7 +41,7 @@ jobs:
 
   attach:
     needs: build
-    if: ${{ !cancelled() && github.event_name == 'release' }}
+    if: ${{ !cancelled() && github.event_name == 'release' && needs.build.outputs.report != '' }}
     runs-on: ubuntu-24.04
     name: Attach the report to the release
     permissions:

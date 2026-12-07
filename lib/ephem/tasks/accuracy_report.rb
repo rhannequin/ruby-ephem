@@ -170,7 +170,7 @@ module Ephem
       end
 
       def significant(value)
-        value && Float(format("%.6g", value))
+        Float(format("%.6g", value)) if value&.finite?
       end
 
       def commit

@@ -37,15 +37,16 @@ module Ephem
       end
 
       def run
+        written = false
         begin
           add_jplephem_checks
           add_testpo_checks
           report.finish
-        rescue
-          write_without_masking
-          raise
+          puts "Accuracy report written to #{report.write}"
+          written = true
+        ensure
+          write_without_masking unless written
         end
-        puts "Accuracy report written to #{report.write}"
         report
       end
 
@@ -77,7 +78,7 @@ module Ephem
 
       def write_without_masking
         puts "Accuracy report written to #{report.write}"
-      rescue SystemCallError, IOError => error
+      rescue => error
         warn "Could not write the accuracy report: #{error.message}"
       end
     end
