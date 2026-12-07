@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../../ephem"
+require_relative "comparison"
 
 module Ephem
   module Tasks
@@ -45,11 +46,16 @@ module Ephem
       )
 
       def self.run(kernel:)
-        paths = KERNELS.fetch(kernel)
-        new(
-          kernel_path: File.join(__dir__, paths.fetch(:kernel)),
-          testpo_path: File.join(__dir__, paths.fetch(:testpo))
-        ).run
+        new(kernel_path: kernel_path(kernel), testpo_path: testpo_path(kernel))
+          .run
+      end
+
+      def self.kernel_path(kernel)
+        File.join(__dir__, KERNELS.fetch(kernel).fetch(:kernel))
+      end
+
+      def self.testpo_path(kernel)
+        File.join(__dir__, KERNELS.fetch(kernel).fetch(:testpo))
       end
 
       def initialize(kernel_path:, testpo_path:)
@@ -59,20 +65,21 @@ module Ephem
 
       def run
         rows = testpo_rows
-        max_errors = {position: 0.0, velocity: 0.0}
+        errors = Hash.new { |hash, target| hash[target] = {position: [], velocity: []} }
         failures = []
 
         SPK.open(@kernel_path) do |spk|
           rows.each do |row|
             error = (computed_value(spk, row) - row.expected_value).abs
             kind = velocity?(row) ? :velocity : :position
-            max_errors[kind] = [max_errors[kind], error].max
+            errors[TESTPO_BODIES.fetch(row.target)][kind] << error
             failures << [row, error] if error > TOLERANCE
           end
         end
 
-        puts report(rows.size, failures, max_errors)
-        failures.empty?
+        comparison = Comparison.new(results(errors))
+        puts report(rows.size, failures, comparison)
+        comparison
       end
 
       private
@@ -111,7 +118,28 @@ module Ephem
         VELOCITY_COMPONENTS.cover?(row.component)
       end
 
-      def report(rows_count, failures, max_errors)
+      def results(errors)
+        errors.sort.map do |body, kinds|
+          Comparison::Result.new(
+            body: body,
+            count: kinds.values.sum(&:size),
+            quantities: {
+              position: quantity("au", kinds[:position]),
+              velocity: quantity("au/d", kinds[:velocity])
+            }
+          )
+        end
+      end
+
+      def quantity(unit, errors)
+        Comparison::Quantity.new(
+          unit: unit,
+          statistics: Comparison::Statistics.from(errors),
+          tolerance: TOLERANCE
+        )
+      end
+
+      def report(rows_count, failures, comparison)
         title = File.basename(@testpo_path)
         lines = if failures.empty?
           ["#{rows_count} testpo validations passed (#{title})."]
@@ -124,9 +152,15 @@ module Ephem
             end
           ]
         end
-        lines << "Max position error (AU): #{max_errors[:position]}"
-        lines << "Max velocity error (AU/day): #{max_errors[:velocity]}"
+        lines << "Max position error (AU): #{max_error(comparison, :position)}"
+        lines << "Max velocity error (AU/day): #{max_error(comparison, :velocity)}"
         lines.join("\n")
+      end
+
+      def max_error(comparison, kind)
+        comparison.results
+          .filter_map { |result| result.quantities.fetch(kind).statistics.max }
+          .max || 0.0
       end
     end
   end

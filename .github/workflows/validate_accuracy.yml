@@ -7,6 +7,11 @@ on:
   pull_request:
     branches:
       - main
+  release:
+    types:
+      - published
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,3 +26,31 @@ jobs:
           bundler-cache: true
       - name: Validate accuracy of Ephem against multiple kernels
         run: bundle exec rake validate_accuracy:all
+        env:
+          ACCURACY_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: accuracy-report
+          path: tmp/accuracy/report.json
+          if-no-files-found: warn
+
+  attach:
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'release' }}
+    runs-on: ubuntu-24.04
+    name: Attach the report to the release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: accuracy-report
+      - name: Upload the report
+        run: |
+          mv report.json accuracy-report.json
+          gh release upload "$TAG" accuracy-report.json --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

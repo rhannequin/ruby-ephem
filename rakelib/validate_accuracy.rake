@@ -3,6 +3,7 @@
 require "parallel"
 
 require_relative "../lib/ephem/tasks/validate_accuracy"
+require_relative "../lib/ephem/tasks/validate_all"
 require_relative "../lib/ephem/tasks/validate_testpo"
 
 desc "
@@ -20,10 +21,9 @@ task :validate_accuracy do
     exit 1
   end
 
-  unless Ephem::Tasks::ValidateAccuracy
-      .run(date: date, kernel: kernel, target: target)
-    exit 1
-  end
+  comparison = Ephem::Tasks::ValidateAccuracy
+    .run(date: date, kernel: kernel, target: target)
+  exit 1 unless comparison.passed?
 end
 
 namespace :validate_accuracy do
@@ -32,33 +32,22 @@ namespace :validate_accuracy do
   Usage: rake validate_accuracy:testpo [kernel=inpop21a]
   "
   task :testpo do
-    exit 1 unless run_testpo_validations(ENV["kernel"])
+    kernels = ENV["kernel"] ? [ENV["kernel"]] : Ephem::Tasks::ValidateTestpo::KERNELS.keys
+    comparisons = kernels.map do |kernel|
+      Ephem::Tasks::ValidateTestpo.run(kernel: kernel)
+    end
+    exit 1 unless comparisons.all?(&:passed?)
   end
 
+  desc "
+  Run every validation and write tmp/accuracy/report.json.
+  Usage: rake validate_accuracy:all
+  "
   task :all do
-    kernels = Ephem::Tasks::ValidateAccuracy::KERNELS.keys
-    targets = (1..10).to_a.map(&:to_s)
-
-    parameter_sets = kernels.product(targets).map do |kernel, target|
-      {date: "2000", kernel: kernel, target: target}
+    parallel = lambda do |items, &block|
+      Parallel.map(items, in_processes: 10, &block)
     end
-
-    results = Parallel.map(parameter_sets, in_processes: 10) do |params|
-      Ephem::Tasks::ValidateAccuracy.run(
-        date: params[:date],
-        kernel: params[:kernel],
-        target: params[:target]
-      )
-    end
-    testpo_passed = run_testpo_validations
-
-    exit 1 if results.any?(FalseClass) || !testpo_passed
-  end
-
-  def run_testpo_validations(kernel = nil)
-    kernels = kernel ? [kernel] : Ephem::Tasks::ValidateTestpo::KERNELS.keys
-    kernels
-      .map { |name| Ephem::Tasks::ValidateTestpo.run(kernel: name) }
-      .all?
+    report = Ephem::Tasks::ValidateAll.new(map: parallel).run
+    exit 1 unless report.passed?
   end
 end
