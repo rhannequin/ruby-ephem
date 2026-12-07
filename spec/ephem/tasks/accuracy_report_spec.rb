@@ -103,7 +103,10 @@ RSpec.describe Ephem::Tasks::AccuracyReport do
       report.add_jplephem(
         "de421",
         [comparison(body: 1, unit: "km/d")],
-        errors: [Errno::ENOENT.new("de421_7.csv"), Ephem::Error.new("boom")]
+        errors: {
+          "7" => Errno::ENOENT.new("de421_7.csv"),
+          "8" => Ephem::Error.new("boom")
+        }
       )
 
       check = report.to_h[:checks].first
@@ -112,8 +115,8 @@ RSpec.describe Ephem::Tasks::AccuracyReport do
       expect(check[:results].map { |result| result[:body] })
         .to eq(["mercury_barycenter"])
       expect(check[:error]).to eq(
-        "Errno::ENOENT: No such file or directory - de421_7.csv\n" \
-        "Ephem::Error: boom"
+        "target 7: Errno::ENOENT: No such file or directory - de421_7.csv\n" \
+        "target 8: Ephem::Error: boom"
       )
     end
   end

@@ -53,19 +53,26 @@ module Ephem
       private
 
       def add_jplephem_checks
-        runs = @map.call(@jplephem_kernels.product(TARGETS)) do |kernel, target|
-          {kernel: kernel, comparison: @jplephem.call(kernel, target)}
-        rescue => error
-          {kernel: kernel, error: error}
-        end
+        runs = jplephem_runs
 
         runs.group_by { |run| run[:kernel] }.each do |kernel, kernel_runs|
           report.add_jplephem(
             kernel,
             kernel_runs.filter_map { |run| run[:comparison] },
-            errors: kernel_runs.filter_map { |run| run[:error] }
+            errors: kernel_runs.select { |run| run[:error] }
+              .to_h { |run| [run[:target], run[:error]] }
           )
         end
+      end
+
+      def jplephem_runs
+        @map.call(@jplephem_kernels.product(TARGETS)) do |kernel, target|
+          {kernel: kernel, comparison: @jplephem.call(kernel, target)}
+        rescue => error
+          {kernel: kernel, target: target, error: error}
+        end
+      rescue => error
+        @jplephem_kernels.map { |kernel| {kernel: kernel, error: error} }
       end
 
       def add_testpo_checks

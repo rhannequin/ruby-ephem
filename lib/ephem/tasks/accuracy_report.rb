@@ -24,7 +24,7 @@ module Ephem
         @finished = false
       end
 
-      def add_jplephem(kernel, comparisons, errors: [])
+      def add_jplephem(kernel, comparisons, errors: {})
         add(
           name: "jplephem_#{kernel}",
           description: jplephem_description(kernel),
@@ -43,7 +43,9 @@ module Ephem
             timescale: "TDB"
           },
           results: comparisons.flat_map(&:results).sort_by(&:body),
-          errors: errors
+          errors: errors.map do |target, error|
+            [target && "target #{target}", error_message(error)].compact.join(": ")
+          end
         )
       end
 
@@ -113,7 +115,7 @@ module Ephem
             results.all?(&:within_tolerance?),
           results: results.map { |result| result_for(result) }
         }
-        check[:error] = error_messages(errors) if errors.any?
+        check[:error] = errors.join("\n") if errors.any?
         @checks << check
       end
 
@@ -121,12 +123,12 @@ module Ephem
         @checks << {
           name: name,
           description: description,
-          error: error_messages([error])
+          error: error_message(error)
         }
       end
 
-      def error_messages(errors)
-        errors.map { |error| "#{error.class}: #{error.message}" }.join("\n")
+      def error_message(error)
+        "#{error.class}: #{error.message}"
       end
 
       def jplephem_description(kernel)

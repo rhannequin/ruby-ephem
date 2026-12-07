@@ -55,14 +55,14 @@ RSpec.describe Ephem::Tasks::ValidateAll do
 
         jplephem_check, testpo_check = report.to_h[:checks]
         expect(jplephem_check[:results].size).to eq(9)
-        expect(jplephem_check[:error]).to eq("Ephem::Error: target 7")
+        expect(jplephem_check[:error]).to eq("target 7: Ephem::Error: target 7")
         expect(testpo_check[:error]).to eq("Ephem::Error: testpo")
         expect(report.to_h[:complete]).to be false
         expect(report.passed?).to be false
       end
     end
 
-    it "writes an incomplete report when the run itself fails" do
+    it "records an error for each kernel when the workers fail" do
       Dir.mktmpdir do |directory|
         report = report_in(directory)
         failing_map = ->(_items, &_block) { raise "worker died" }
@@ -71,10 +71,34 @@ RSpec.describe Ephem::Tasks::ValidateAll do
           described_class.new(
             report: report,
             map: failing_map,
+            testpo: ->(_kernel) { passing_comparison(301) },
+            jplephem_kernels: %w[de405 de421],
+            testpo_kernels: %w[inpop21a]
+          ).run
+        }.to output(/Accuracy report written to/).to_stdout
+
+        data = JSON.parse(File.read(report_path(directory)))
+        expect(data["checks"].map { |check| check["name"] })
+          .to eq(%w[jplephem_de405 jplephem_de421 testpo_inpop21a])
+        expect(data["checks"].first(2).map { |check| check["error"] })
+          .to eq(["RuntimeError: worker died"] * 2)
+        expect(data["complete"]).to be false
+      end
+    end
+
+    it "writes an incomplete report when the run itself fails" do
+      Dir.mktmpdir do |directory|
+        report = report_in(directory)
+        allow(report).to receive(:finish).and_raise("interrupted")
+
+        expect {
+          described_class.new(
+            report: report,
+            jplephem: ->(_kernel, target) { passing_comparison(Integer(target)) },
             jplephem_kernels: %w[de405],
             testpo_kernels: []
           ).run
-        }.to raise_error(RuntimeError, "worker died")
+        }.to raise_error(RuntimeError, "interrupted")
           .and output(/Accuracy report written to/).to_stdout
 
         data = JSON.parse(File.read(report_path(directory)))
@@ -105,16 +129,16 @@ RSpec.describe Ephem::Tasks::ValidateAll do
     it "keeps the original error when the report cannot be written" do
       report = Ephem::Tasks::AccuracyReport.new
       allow(report).to receive(:write).and_raise(Errno::EACCES, "report.json")
-      failing_map = ->(_items, &_block) { raise "worker died" }
+      allow(report).to receive(:finish).and_raise("interrupted")
 
       expect {
         described_class.new(
           report: report,
-          map: failing_map,
+          jplephem: ->(_kernel, target) { passing_comparison(Integer(target)) },
           jplephem_kernels: %w[de405],
           testpo_kernels: []
         ).run
-      }.to raise_error(RuntimeError, "worker died")
+      }.to raise_error(RuntimeError, "interrupted")
         .and output(/Could not write the accuracy report/).to_stderr
     end
   end
