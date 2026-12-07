@@ -340,6 +340,18 @@ rake validate_accuracy:all
 `validate_accuracy:all` also runs the IMCCE `testpo` validation below. CI runs
 it on every push to `main` and every pull request.
 
+It also writes the results to `tmp/accuracy/report.json`: for each kernel and
+each body, the largest, root mean square and 99th percentile differences of
+positions and velocities, with their tolerances. The differences are taken
+component by component, as the tolerances are. The testpo results are grouped
+by target body, over every center the file pairs it with. A check that raised
+keeps an `error`, and `complete` is false unless every check ran without one.
+CI attaches this report to every GitHub release as `accuracy-report.json`.
+
+The report follows the same `schema_version` 1 envelope as Astronoby's:
+`generated_at`, `complete`, `subject` and `checks`. The quantities of each
+check are specific to Ephem.
+
 [jplephem]: https://pypi.org/project/jplephem/
 
 ### IMCCE testpo files

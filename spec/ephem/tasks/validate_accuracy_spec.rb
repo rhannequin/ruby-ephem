@@ -4,7 +4,7 @@ require "ephem/tasks/validate_accuracy"
 
 RSpec.describe Ephem::Tasks::ValidateAccuracy do
   describe ".run" do
-    it "returns true when every row matches" do
+    it "passes when every row matches" do
       stub_rows(mercury_row, mercury_row)
 
       result = nil
@@ -12,27 +12,42 @@ RSpec.describe Ephem::Tasks::ValidateAccuracy do
         .to output(/\A2 validations passed \(de405\/2000-2050\/1\)/)
         .to_stdout
 
-      expect(result).to be true
+      expect(result.passed?).to be true
     end
 
-    it "returns false when a position does not match" do
+    it "reports the statistics of the errors for the target" do
+      stub_rows(mercury_row, mercury_row.merge("vx" => "3.2491829082937399e+06"))
+
+      result = nil
+      expect { result = run_task }.to output.to_stdout
+
+      body = result.results.first
+      expect(body.body).to eq(1)
+      expect(body.count).to eq(2)
+      expect(body.quantities.fetch(:position).statistics.max).to eq(0.0)
+      expect(body.quantities.fetch(:velocity).statistics.max)
+        .to be_within(1e-6).of(1.0)
+      expect(body.quantities.fetch(:velocity).unit).to eq("km/d")
+    end
+
+    it "fails when a position does not match" do
       stub_rows(mercury_row.merge("x" => "0"))
 
       result = nil
       expect { result = run_task }
         .to output(/Position error for de405 at 2451546.0/).to_stdout
 
-      expect(result).to be false
+      expect(result.passed?).to be false
     end
 
-    it "returns false when a velocity does not match" do
+    it "fails when a velocity does not match" do
       stub_rows(mercury_row.merge("vx" => "0"))
 
       result = nil
       expect { result = run_task }
         .to output(/Velocity error for de405 at 2451546.0/).to_stdout
 
-      expect(result).to be false
+      expect(result.passed?).to be false
     end
   end
 

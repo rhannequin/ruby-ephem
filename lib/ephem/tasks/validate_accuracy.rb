@@ -2,12 +2,11 @@
 
 require "csv"
 require_relative "../../ephem"
+require_relative "comparison"
 
 module Ephem
   module Tasks
     class ValidateAccuracy
-      class ValidationError < StandardError; end
-
       KERNELS_DIR = "kernels/"
       CSV_FILE = "data/jplephem"
 
@@ -30,24 +29,28 @@ module Ephem
         new.run(date: date, kernel: kernel, target: target)
       end
 
+      def self.kernel_path(kernel)
+        File.join(__dir__, KERNELS_DIR, "#{KERNELS.fetch(kernel)}.bsp")
+      end
+
+      def self.csv_file_path(date:, kernel:, target:)
+        File.join(__dir__, "#{CSV_FILE}_#{date}_#{kernel}_#{target}.csv")
+      end
+
       def run(date:, kernel:, target:)
         @start_time = Time.now
         @start_date = date
         @kernel_name = kernel
         @target = target.to_i
-        @max_errors = (POSITION_KEYS + VELOCITY_KEYS).to_h { |key| [key, 0] }
+        @errors = (POSITION_KEYS + VELOCITY_KEYS).to_h { |key| [key, []] }
+        @failure = nil
         @validations_count = 0
 
         perform_task
         @end_time = Time.now
 
-        puts output
-
-        true
-      rescue ValidationError => error
-        puts "Error occurred: #{error.message}"
-        puts max_errors_output
-        false
+        puts @failure ? "Error occurred: #{@failure}\n#{max_errors_output}" : output
+        Comparison.new([result])
       ensure
         @kernel&.close
       end
@@ -71,15 +74,15 @@ module Ephem
         velocity_errors = component_errors(
           state.velocity, row.values_at("vx", "vy", "vz")
         )
-        record_max_errors(POSITION_KEYS, position_errors)
-        record_max_errors(VELOCITY_KEYS, velocity_errors)
+        record_errors(POSITION_KEYS, position_errors)
+        record_errors(VELOCITY_KEYS, velocity_errors)
 
         if position_errors.any? { |error| error > POSITION_ERROR_MARGIN }
-          raise ValidationError, failure_message("Position", julian_date)
+          @failure ||= failure_message("Position", julian_date)
         end
 
         if velocity_errors.any? { |error| error > VELOCITY_ERROR_MARGIN }
-          raise ValidationError, failure_message("Velocity", julian_date)
+          @failure ||= failure_message("Velocity", julian_date)
         end
       end
 
@@ -89,10 +92,27 @@ module Ephem
         end
       end
 
-      def record_max_errors(keys, errors)
-        keys.zip(errors).each do |key, error|
-          @max_errors[key] = [error, @max_errors[key]].max
-        end
+      def record_errors(keys, errors)
+        keys.zip(errors).each { |key, error| @errors[key] << error }
+      end
+
+      def result
+        Comparison::Result.new(
+          body: @target,
+          count: @validations_count,
+          quantities: {
+            position: quantity("km", POSITION_KEYS, POSITION_ERROR_MARGIN),
+            velocity: quantity("km/d", VELOCITY_KEYS, VELOCITY_ERROR_MARGIN)
+          }
+        )
+      end
+
+      def quantity(unit, keys, tolerance)
+        Comparison::Quantity.new(
+          unit: unit,
+          statistics: Comparison::Statistics.from(@errors.values_at(*keys).flatten),
+          tolerance: tolerance
+        )
       end
 
       def failure_message(quantity, julian_date)
@@ -101,23 +121,13 @@ module Ephem
       end
 
       def kernel
-        @kernel ||= Ephem::SPK.open(kernel_path)
-      end
-
-      def current_directory
-        File.dirname(__FILE__)
+        @kernel ||= Ephem::SPK.open(self.class.kernel_path(@kernel_name))
       end
 
       def csv_file_path
-        File.join(
-          current_directory,
-          "#{CSV_FILE}_#{@start_date}_#{@kernel_name}_#{@target}.csv"
+        self.class.csv_file_path(
+          date: @start_date, kernel: @kernel_name, target: @target
         )
-      end
-
-      def kernel_path
-        file_name = KERNELS.fetch(@kernel_name)
-        File.join(current_directory, KERNELS_DIR, "#{file_name}.bsp")
       end
 
       def output
@@ -133,7 +143,7 @@ module Ephem
       end
 
       def format_errors(keys)
-        keys.map { |key| "#{key}=#{@max_errors[key]}" }.join(", ")
+        keys.map { |key| "#{key}=#{@errors[key].max || 0}" }.join(", ")
       end
     end
   end
