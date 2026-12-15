@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.1] - 2026-12-15
+
+### Improvements
+
+- `rake validate_accuracy:all` writes `tmp/accuracy/report.json`, with the
+  largest, root mean square and 99th percentile differences from jplephem
+  for each kernel and target, and from the INPOP21a `testpo` file for each
+  body. The Validate accuracy workflow attaches it to each GitHub release as
+  `accuracy-report.json`, and https://accuracy.siderealcode.net/ephem/
+  shows it. Positions and velocities do not change ([#147])
+
+[#147]: https://github.com/rhannequin/ruby-ephem/pull/147
+
+**Full Changelog**: https://github.com/rhannequin/ruby-ephem/compare/v0.6.0...v0.6.1
+
 ## [0.6.0] - 2026-11-30
 
 ### Breaking changes
